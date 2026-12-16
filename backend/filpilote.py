@@ -238,13 +238,12 @@ class Filpilote(CleepRenderer):
 
         area = self._get_device(area_uuid)
 
-        # delete gpios
-        self.__delete_gpio_in_gpios(area["gpio1"], 1)
-        self.__delete_gpio_in_gpios(area["gpio2"], 2)
-
-        # delete area
+        # Delete area first so a failure leaves GPIOs intact (avoids orphaned area refs)
         if not self._delete_device(area["uuid"]):
             raise CommandError("Unable to delete area")
+
+        self.__delete_gpio_in_gpios(area["gpio1"], 1)
+        self.__delete_gpio_in_gpios(area["gpio2"], 2)
 
         return True
 

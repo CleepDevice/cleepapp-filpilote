@@ -13,6 +13,7 @@
     <config-button
         cl-icon="" cl-click="$ctrl.addArea()"
         cl-btn-label="Add area" cl-btn-icon="plus" cl-btn-style="md-raised md-primary"
+        cl-disabled="!$ctrl.isAddFormValid()"
     ></config-button>
 
     <config-section

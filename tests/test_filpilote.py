@@ -310,12 +310,14 @@ class TestFilpilote(unittest.TestCase):
 
     def test_delete_area_should_throw_error_if_area_deletion_failed(self):
         self.init()
-        self.module._delete_device = Mock(return_value=False)
         area = self.module.add_area("firstfloor", "GPIO1", "GPIO2")
+        self.module._delete_device = Mock(return_value=False)
 
         with self.assertRaises(CommandError) as cm:
             self.module.delete_area(area["uuid"])
         self.assertEqual(cm.exception.message, "Unable to delete area")
+        # GPIOs must stay reserved when area delete fails
+        self.session.assert_command_not_called("delete_gpio")
 
     def test_set_mode_eco(self):
         self.init()

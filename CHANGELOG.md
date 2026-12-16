@@ -21,6 +21,12 @@
 - Config list `cl-empty` attribute quoting
 - Frontend RPC handlers skip success toasts when `response.error`
 - README gpio pin example matched to J1 #1 = gpio1 / J1 #3 = gpio2
+- Config areas list refreshes after add/delete/mode (`$watchCollection`)
+- `delete_area` removes device before GPIOs (no orphaned area on delete failure)
+- Confirm before deleting an area; disable Add until name+GPIOs set
+- Mode dialog cancel no longer leaves a rejected promise; Cancel button added
+- Mode applied toast uses human label; ECO widget icon uses `icon-xl` like others
+- Widget shows mode label under the status icon
 
 ## [1.0.0] - 2024-01-11
 

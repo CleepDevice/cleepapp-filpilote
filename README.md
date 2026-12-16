@@ -26,7 +26,7 @@ Here the list of components for a single fil-pilote line:
 
 - 2 inputs terminal block x1
 - 3 inputs terminal block x1
-- 1N4004 diods x2
+- 1N4004 diodes x2
 - 200mA 250V fuse x1
 - 390ohms resistor x2
 - MOC3041 x2

@@ -4,8 +4,8 @@
  */
 angular
 .module('Cleep')
-.directive('filpiloteConfigComponent', ['$rootScope', 'cleepService', 'toastService', 'filpiloteService', '$mdDialog',
-function($rootScope, cleepService, toastService, filpiloteService, $mdDialog) {
+.directive('filpiloteConfigComponent', ['$rootScope', 'cleepService', 'toastService', 'filpiloteService', 'confirmService', '$mdDialog',
+function($rootScope, cleepService, toastService, filpiloteService, confirmService, $mdDialog) {
 
     var filpiloteConfigController = function($scope) {
         var self = this;
@@ -25,10 +25,10 @@ function($rootScope, cleepService, toastService, filpiloteService, $mdDialog) {
         self.selectedMode = self.MODES[0].value;
 
         self.$onInit = function() {
-            cleepService.getModuleDevices('filpilote');
+            cleepService.reloadDevices();
         };
 
-        $rootScope.$watch(
+        $rootScope.$watchCollection(
             function() {
                 return cleepService.devices;
             },
@@ -43,6 +43,14 @@ function($rootScope, cleepService, toastService, filpiloteService, $mdDialog) {
             self.selectedGpios[0].gpio = undefined;
             self.selectedGpios[1].gpio = undefined;
             $scope.$broadcast('refresh-gpios');
+        };
+
+        self.isAddFormValid = function() {
+            return !!(
+                self.areaName
+                && self.selectedGpios[0].gpio
+                && self.selectedGpios[1].gpio
+            );
         };
 
         self.setAreas = function(devices) {
@@ -80,13 +88,14 @@ function($rootScope, cleepService, toastService, filpiloteService, $mdDialog) {
         };
 
         self.addArea = function() {
-            const gpio1 = self.selectedGpios.filter(function(gpio) {
-                return gpio.label === 'gpio1';
-            })[0];
-            const gpio2 = self.selectedGpios.filter(function(gpio) {
-                return gpio.label === 'gpio2';
-            })[0];
-            filpiloteService.addArea(self.areaName, gpio1.gpio, gpio2.gpio)
+            if (!self.isAddFormValid()) {
+                return;
+            }
+            filpiloteService.addArea(
+                self.areaName,
+                self.selectedGpios[0].gpio,
+                self.selectedGpios[1].gpio
+            )
                 .then(function(response) {
                     if (response && response.error) {
                         return;
@@ -98,15 +107,19 @@ function($rootScope, cleepService, toastService, filpiloteService, $mdDialog) {
         };
 
         self.deleteArea = function(area) {
-            filpiloteService.deleteArea(area.uuid)
+            confirmService.open('Delete area "' + area.name + '"?', null, 'Delete')
+                .then(function() {
+                    return filpiloteService.deleteArea(area.uuid);
+                })
                 .then(function(response) {
-                    if (response && response.error) {
+                    if (!response || response.error) {
                         return;
                     }
                     cleepService.reloadDevices();
                     $scope.$broadcast('refresh-gpios');
                     toastService.success('Area deleted');
-                });
+                })
+                .catch(angular.noop);
         };
 
         self.setMode = function(area, mode) {
@@ -116,7 +129,7 @@ function($rootScope, cleepService, toastService, filpiloteService, $mdDialog) {
                         return;
                     }
                     cleepService.reloadDevices();
-                    toastService.success('Mode "' + mode + '" applied');
+                    toastService.success('Mode "' + self.getModeLabel(mode) + '" applied');
                 });
         };
 
@@ -131,7 +144,7 @@ function($rootScope, cleepService, toastService, filpiloteService, $mdDialog) {
                 clickOutsideToClose: true,
             }).then(function() {
                 self.setMode(self.selectedArea, self.selectedMode);
-            });
+            }).catch(angular.noop);
         };
 
         self.closeDialog = function(cancel) {

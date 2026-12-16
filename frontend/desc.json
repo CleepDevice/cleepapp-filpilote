@@ -15,42 +15,86 @@
             "header": {
                 "icon": "radiator"
             },
-            "content": [
-                {
-                    "icon": "sofa-outline",
-                    "style": "icon-xl",
-                    "condition": {
-                        "attr": "mode",
-                        "operator": "===",
-                        "value": "COMFORT"
-                    }
+            "content": {
+                "layout": {
+                    "mode": "column",
+                    "align": "center center"
                 },
-                {
-                    "icon": "car-defrost-rear",
-                    "style": "icon-xl",
-                    "condition": {
-                        "attr": "mode",
-                        "operator": "===",
-                        "value": "ANTIFROST"
+                "items": [
+                    {
+                        "icon": "sofa-outline",
+                        "style": "icon-xl",
+                        "condition": {
+                            "attr": "mode",
+                            "operator": "===",
+                            "value": "COMFORT"
+                        }
+                    },
+                    {
+                        "text": "Comfort",
+                        "style": "md-body-1",
+                        "condition": {
+                            "attr": "mode",
+                            "operator": "===",
+                            "value": "COMFORT"
+                        }
+                    },
+                    {
+                        "icon": "car-defrost-rear",
+                        "style": "icon-xl",
+                        "condition": {
+                            "attr": "mode",
+                            "operator": "===",
+                            "value": "ANTIFROST"
+                        }
+                    },
+                    {
+                        "text": "Anti-frost",
+                        "style": "md-body-1",
+                        "condition": {
+                            "attr": "mode",
+                            "operator": "===",
+                            "value": "ANTIFROST"
+                        }
+                    },
+                    {
+                        "icon": "sprout-outline",
+                        "style": "icon-xl",
+                        "condition": {
+                            "attr": "mode",
+                            "operator": "===",
+                            "value": "ECO"
+                        }
+                    },
+                    {
+                        "text": "Eco",
+                        "style": "md-body-1",
+                        "condition": {
+                            "attr": "mode",
+                            "operator": "===",
+                            "value": "ECO"
+                        }
+                    },
+                    {
+                        "icon": "stop",
+                        "style": "icon-xl",
+                        "condition": {
+                            "attr": "mode",
+                            "operator": "===",
+                            "value": "STOP"
+                        }
+                    },
+                    {
+                        "text": "Stop",
+                        "style": "md-body-1",
+                        "condition": {
+                            "attr": "mode",
+                            "operator": "===",
+                            "value": "STOP"
+                        }
                     }
-                },
-                {
-                    "icon": "sprout-outline",
-                    "condition": {
-                        "attr": "mode",
-                        "operator": "===",
-                        "value": "ECO"
-                    }
-                },
-                {
-                    "icon": "stop",
-                    "condition": {
-                        "attr": "mode",
-                        "operator": "===",
-                        "value": "STOP"
-                    }
-                }
-            ],
+                ]
+            },
             "footer": [
                 {
                     "type": "button",
@@ -108,4 +152,4 @@
         }
     }
 }
-    
+
