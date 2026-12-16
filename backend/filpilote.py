@@ -1,10 +1,12 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-from cleep.exception import CommandError
-from cleep.core import CleepRenderer
 from cleep.common import CATEGORIES, RENDERERS
+from cleep.core import CleepRenderer
+from cleep.exception import CommandError
 from cleep.profiles.thermostatprofile import ThermostatProfile
+
+__all__ = ["Filpilote"]
 
 
 class Filpilote(CleepRenderer):
@@ -13,20 +15,23 @@ class Filpilote(CleepRenderer):
     """
 
     MODULE_AUTHOR = "Cleep"
-    MODULE_VERSION = "1.0.0"
+    MODULE_VERSION = "2.0.0"
     MODULE_DEPS = ["gpios"]
     MODULE_DESCRIPTION = "Control your home heaters using french fil-pilote way"
-    MODULE_LONGDESCRIPTION = "TODO"
+    MODULE_LONGDESCRIPTION = (
+        "Control DIY fil-pilote heater circuits from Cleep.<br>"
+        "Create areas (zones), assign two GPIOs per line, and switch between "
+        "comfort / eco / anti-frost / stop modes.<br>"
+        "Depends on the <b>gpios</b> application. Circuit side uses 220&nbsp;V — "
+        "follow the README wiring and safety notes."
+    )
     MODULE_TAGS = ["heater", "pilote", "fil", "chauffage"]
     MODULE_CATEGORY = CATEGORIES.HOMEAUTOMATION
+    MODULE_COUNTRY = "FR"
     MODULE_URLINFO = "https://github.com/CleepDevice/cleepapp-filpilote"
     MODULE_URLHELP = "https://github.com/CleepDevice/cleepapp-filpilote/wiki"
-    MODULE_URLSITE = (
-        "https://fr.wikipedia.org/wiki/Chauffage_%C3%A9lectrique#Fil_pilote"
-    )
+    MODULE_URLSITE = "https://fr.wikipedia.org/wiki/Chauffage_%C3%A9lectrique#Fil_pilote"
     MODULE_URLBUGS = "https://github.com/CleepDevice/cleepapp-filpilote/issues"
-    MODULE_COUNTRY = "FR"
-    MODULE_LABEL = "Fil-pilote"
 
     MODULE_CONFIG_FILE = "filpilote.conf"
     DEFAULT_CONFIG = {}
@@ -69,6 +74,18 @@ class Filpilote(CleepRenderer):
         """
         CleepRenderer.__init__(self, bootstrap, debug_enabled)
 
+    def _on_start(self):
+        """
+        Re-apply stored modes to GPIOs after boot (gpios app is ready).
+        """
+        for area in self._get_devices().values():
+            if not self.__apply_mode(area["mode"], area):
+                self.logger.error(
+                    'Unable to restore mode "%s" for area "%s" at start',
+                    area.get("mode"),
+                    area.get("name"),
+                )
+
     def on_render(self, profile_name, profile_values):
         """
         Renderer received profile
@@ -95,6 +112,13 @@ class Filpilote(CleepRenderer):
                 ThermostatProfile.MODE_COMFORT3,
             ]:
                 mode = self.MODE_COMFORT
+            else:
+                self.logger.warning(
+                    'Unsupported thermostat mode "%s" for device "%s"',
+                    profile_values.get("mode"),
+                    profile_values.get("device_uuid"),
+                )
+                return
 
             self.set_mode(device["uuid"], mode)
 
@@ -142,7 +166,23 @@ class Filpilote(CleepRenderer):
                     "type": str,
                     "validator": lambda val: self.__get_area_by_name(val) is None,
                     "message": "Area name is already in use",
-                }
+                },
+                {
+                    "name": "gpio1",
+                    "value": gpio1,
+                    "type": str,
+                    "empty": True,
+                    "validator": lambda val: isinstance(val, str) and len(val) > 0,
+                    "message": "gpio1 is missing",
+                },
+                {
+                    "name": "gpio2",
+                    "value": gpio2,
+                    "type": str,
+                    "empty": True,
+                    "validator": lambda val: isinstance(val, str) and len(val) > 0 and val != gpio1,
+                    "message": "gpio2 is missing or identical to gpio1",
+                },
             ]
         )
 
@@ -165,7 +205,14 @@ class Filpilote(CleepRenderer):
             self.__delete_gpio_in_gpios(gpio2_data, 2)
             raise CommandError("Unable to save new area")
 
-        return area
+        # Apply default STOP mode on hardware
+        if not self.__apply_mode(self.MODE_STOP, added_area):
+            self.logger.error(
+                'Area "%s" saved but unable to apply initial STOP mode on GPIOs',
+                area_name,
+            )
+
+        return added_area
 
     def delete_area(self, area_uuid):
         """
@@ -210,7 +257,10 @@ class Filpilote(CleepRenderer):
             mode (str): new mode
 
         Returns:
-            bool: True if mode set sucessfully
+            bool: True if mode set successfully
+
+        Raises:
+            CommandError: if mode cannot be applied on GPIOs
         """
         self._check_parameters(
             [
@@ -238,7 +288,9 @@ class Filpilote(CleepRenderer):
 
         if not self.__apply_mode(mode, area):
             self._update_device(area["uuid"], {"mode": previous_mode})
-            return False
+            # Best-effort restore previous GPIO state after a partial apply
+            self.__apply_mode(previous_mode, area)
+            raise CommandError(f'Unable to apply mode {mode} for {area["name"]}')
         return True
 
     def __apply_mode(self, mode, area):
@@ -271,7 +323,7 @@ class Filpilote(CleepRenderer):
         resp2 = self.send_command(gpio_command, "gpios", {"device_uuid": gpio_uuid})
         if resp2.error:
             self.logger.error(
-                'Error executing "%s" command for gpio1 "%s" from area "%s"',
+                'Error executing "%s" command for gpio2 "%s" from area "%s"',
                 gpio_command,
                 gpio_uuid,
                 area["name"],
@@ -301,7 +353,7 @@ class Filpilote(CleepRenderer):
 
         resp = self.send_command("add_gpio", "gpios", data)
         if resp.error:
-            self.logger.error(f"Unable to add gpio{gpio_index}: {resp.message}")
+            self.logger.error("Unable to add gpio%s: %s", gpio_index, resp.message)
             if "gpio1" in area:
                 self.__delete_gpio_in_gpios(area["gpio1"], 1)
             raise CommandError(resp.message)
@@ -321,8 +373,6 @@ class Filpilote(CleepRenderer):
         """
         resp = self.send_command("delete_gpio", "gpios", {"device_uuid": gpio["uuid"]})
         if resp.error:
-            self.logger.warning(
-                'Error deleting gpio%s "%s" on gpios app', gpio_index, gpio["uuid"]
-            )
+            self.logger.warning('Error deleting gpio%s "%s" on gpios app', gpio_index, gpio["uuid"])
             return False
         return True
